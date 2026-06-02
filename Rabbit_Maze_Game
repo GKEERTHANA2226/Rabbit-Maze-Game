@@ -1,0 +1,118 @@
+import pygame
+import sys
+import random
+import heapq
+
+CELL_SIZE = 40
+ROWS, COLS = 16, 16
+WIDTH, HEIGHT = COLS * CELL_SIZE, ROWS * CELL_SIZE
+
+WHITE = (255, 255, 255)
+PINK = (255, 182, 193)
+ORANGE = (255, 140, 0)
+BROWN = (205, 133, 63)
+GRAY = (211, 211, 211)
+BLACK = (0, 0, 0)
+GREEN = (0, 128, 0)
+
+START_POS = (COLS - 1, ROWS - 1)
+GOAL_POS = (0, 0)
+
+pygame.init()
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Rabbit Maze - A* Pathfinding")
+font = pygame.font.SysFont('Arial', 24)
+clock = pygame.time.Clock()
+
+def generate_maze():
+    maze = [[random.choice([0, 1]) for _ in range(COLS)] for _ in range(ROWS)]
+    maze[GOAL_POS[1]][GOAL_POS[0]] = 0
+    maze[START_POS[1]][START_POS[0]] = 0
+    return maze
+
+def draw_maze(maze):
+    for y in range(ROWS):
+        for x in range(COLS):
+            rect = pygame.Rect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+            pygame.draw.rect(screen, WHITE if maze[y][x] == 0 else PINK, rect)
+            pygame.draw.rect(screen, GRAY, rect, 1)
+    gx, gy = GOAL_POS
+    pygame.draw.circle(screen, ORANGE, (gx * CELL_SIZE + CELL_SIZE // 2, gy * CELL_SIZE + CELL_SIZE // 2), CELL_SIZE // 3)
+    pygame.draw.rect(screen, BROWN, (gx * CELL_SIZE + CELL_SIZE // 2 - 4, gy * CELL_SIZE + 6, 8, 16))
+
+def draw_rabbit(pos):
+    x, y = pos
+    rx, ry = x * CELL_SIZE + CELL_SIZE // 2, y * CELL_SIZE + CELL_SIZE // 2
+    pygame.draw.circle(screen, WHITE, (rx, ry), CELL_SIZE // 3)
+    pygame.draw.circle(screen, PINK, (rx - 10, ry - 15), 8)
+    pygame.draw.circle(screen, PINK, (rx + 10, ry - 15), 8)
+    pygame.draw.circle(screen, BLACK, (rx - 6, ry - 4), 3)
+    pygame.draw.circle(screen, BLACK, (rx + 6, ry - 4), 3)
+    pygame.draw.arc(screen, BLACK, (rx - 8, ry + 8, 16, 10), 3.14, 6.28, 2)
+
+def is_valid(pos, maze):
+    x, y = pos
+    return 0 <= x < COLS and 0 <= y < ROWS and maze[y][x] == 0
+
+def heuristic(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+def astar(maze, start, goal):
+    open_set = []
+    heapq.heappush(open_set, (0, start))
+    came_from, g_score, f_score = {}, {start: 0}, {start: heuristic(start, goal)}
+    while open_set:
+        _, current = heapq.heappop(open_set)
+        if current == goal:
+            path = []
+            while current in came_from:
+                path.append(current)
+                current = came_from[current]
+            return path[::-1] + [goal]
+        x, y = current
+        for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            neighbor = (x + dx, y + dy)
+            if not is_valid(neighbor, maze):
+                continue
+            tentative_g = g_score[current] + 1
+            if neighbor not in g_score or tentative_g < g_score[neighbor]:
+                came_from[neighbor] = current
+                g_score[neighbor] = tentative_g
+                f_score[neighbor] = tentative_g + heuristic(neighbor, goal)
+                heapq.heappush(open_set, (f_score[neighbor], neighbor))
+    return None
+
+def game_loop():
+    maze = generate_maze()
+    path = astar(maze, START_POS, GOAL_POS)
+    while not path:
+        maze = generate_maze()
+        path = astar(maze, START_POS, GOAL_POS)
+    index, game_over = 0, False
+    while True:
+        screen.fill(WHITE)
+        draw_maze(maze)
+        draw_rabbit(path[index])
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+                return
+        if not game_over:
+            if index < len(path) - 1:
+                index += 1
+            else:
+                game_over = True
+        if game_over:
+            text = font.render("🎉 Carrots Found! Press R to Restart", True, GREEN)
+            screen.blit(text, (WIDTH // 2 - text.get_width() // 2, HEIGHT // 2 - text.get_height() // 2))
+        pygame.display.flip()
+        clock.tick(8)
+
+def main():
+    while True:
+        game_loop()
+
+if __name__ == "__main__":
+    main()  
